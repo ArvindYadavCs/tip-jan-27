@@ -1,0 +1,77 @@
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c
+index 543883a7cb95..0b7896561a40 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight.c
+@@ -192,72 +192,6 @@ u32 convert_brightness_to_millipercent(const struct amdgpu_dm_backlight_caps *ca
+ }
+ EXPORT_IF_KUNIT(convert_brightness_to_millipercent);
+ 
+-STATIC_IFN_KUNIT
+-void convert_custom_brightness(const struct amdgpu_dm_backlight_caps *caps,
+-			       unsigned int min, unsigned int max,
+-			       uint32_t *user_brightness)
+-{
+-	u32 brightness = scale_input_to_fw(max, *user_brightness);
+-	u8 lower_signal, upper_signal, upper_lum, lower_lum, lum;
+-	int left, right;
+-
+-	if (amdgpu_dc_debug_mask & DC_DISABLE_CUSTOM_BRIGHTNESS_CURVE)
+-		return;
+-
+-	if (!caps->data_points)
+-		return;
+-
+-	/*
+-	 * Handle the case where brightness is below the first data point
+-	 * Interpolate between (0,0) and (first_signal, first_lum)
+-	 */
+-	if (brightness < caps->luminance_data[0].input_signal) {
+-		lum = DIV_ROUND_CLOSEST(caps->luminance_data[0].luminance * brightness,
+-					caps->luminance_data[0].input_signal);
+-		goto scale;
+-	}
+-
+-	left = 0;
+-	right = caps->data_points - 1;
+-	while (left <= right) {
+-		int mid = left + (right - left) / 2;
+-		u8 signal = caps->luminance_data[mid].input_signal;
+-
+-		/* Exact match found */
+-		if (signal == brightness) {
+-			lum = caps->luminance_data[mid].luminance;
+-			goto scale;
+-		}
+-
+-		if (signal < brightness)
+-			left = mid + 1;
+-		else
+-			right = mid - 1;
+-	}
+-
+-	/* verify bound */
+-	if (left >= caps->data_points)
+-		left = caps->data_points - 1;
+-
+-	/* At this point, left > right */
+-	lower_signal = caps->luminance_data[right].input_signal;
+-	upper_signal = caps->luminance_data[left].input_signal;
+-	lower_lum = caps->luminance_data[right].luminance;
+-	upper_lum = caps->luminance_data[left].luminance;
+-
+-	/* interpolate */
+-	if (right == left || !lower_lum)
+-		lum = upper_lum;
+-	else
+-		lum = lower_lum + DIV_ROUND_CLOSEST((upper_lum - lower_lum) *
+-						    (brightness - lower_signal),
+-						    upper_signal - lower_signal);
+-scale:
+-	*user_brightness = scale_fw_to_input(max, DIV_ROUND_CLOSEST(lum * brightness, 101));
+-}
+-
+-EXPORT_IF_KUNIT(convert_custom_brightness);
+-
+ STATIC_IFN_KUNIT
+ u32 convert_millipercent_to_user(const struct amdgpu_dm_backlight_caps *caps,
+ 				 u32 millipercent)
